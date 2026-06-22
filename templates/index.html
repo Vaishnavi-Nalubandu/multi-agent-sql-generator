@@ -1,0 +1,286 @@
+<!--
+=============================================================================
+Multi-Agent SQL Query Generator — index.html (WEB INTERFACE)
+=============================================================================
+
+WHAT THIS FILE DOES:
+    This is the main web page that users interact with. It provides:
+      1. A textarea to paste database schemas (DDL)
+      2. Sample schema buttons (E-Commerce, Hospital, University)
+      3. An input field to type natural language questions
+      4. A results section that displays:
+         - Agent pipeline log (shows each agent's status)
+         - Generated SQL query
+         - Validation report (is valid? safe?)
+         - Query explanation (clause-by-clause breakdown)
+
+HOW IT WORKS:
+    This HTML file defines the STRUCTURE of the page.
+    - style.css handles the VISUAL APPEARANCE (colors, layout, fonts)
+    - script.js handles the BEHAVIOR (button clicks, API calls, rendering)
+    
+    This separation is called "Separation of Concerns":
+      HTML = Structure (what's on the page)
+      CSS  = Presentation (how it looks)
+      JS   = Behavior (what it does)
+
+LAYOUT:
+    The page uses CSS Grid to create a two-panel layout:
+      LEFT PANEL:  Schema input + analysis results
+      RIGHT PANEL: Question input + SQL results
+    
+    This is responsive — on mobile, the panels stack vertically.
+
+=============================================================================
+-->
+
+<!DOCTYPE html>
+<!-- 
+    DOCTYPE declaration: Tells the browser this is an HTML5 document.
+    Without it, browsers may render in "quirks mode" (inconsistent behavior).
+-->
+<html lang="en">
+<!-- lang="en" helps screen readers and search engines understand the language -->
+
+<head>
+    <!-- 
+        META TAGS: Provide metadata about the page.
+        These don't display visually but affect how the page behaves.
+    -->
+    <meta charset="UTF-8">
+    <!-- charset="UTF-8": Supports all Unicode characters (emojis, accented letters, etc.) -->
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- viewport: Makes the page responsive on mobile devices.
+         width=device-width: Page width = device screen width
+         initial-scale=1.0: No zoom on load -->
+    
+    <title>SQL Agent — Multi-Agent Query Generator</title>
+    <!-- title: Shows in the browser tab -->
+
+    <!-- 
+        CSS STYLESHEET: Links the external CSS file.
+        This handles ALL visual styling (colors, layout, fonts, animations).
+        Separating CSS from HTML keeps the code organized and maintainable.
+    -->
+    <link rel="stylesheet" href="/static/style.css">
+    <!-- 
+        /static/ is a special Flask folder.
+        Files in the "static/" directory are served directly to the browser.
+        Flask automatically maps /static/ to the static/ folder in your project.
+    -->
+</head>
+
+<body>
+    <!-- 
+        HEADER SECTION:
+        Shows the project title and subtitle at the top of the page.
+        This is purely cosmetic — helps users understand what the tool does.
+    -->
+    <header class="header">
+        <div class="header-content">
+            <h1>SQL Agent</h1>
+            <p class="subtitle">Multi-Agent Natural Language to SQL System</p>
+        </div>
+    </header>
+
+    <!-- 
+        MAIN CONTENT AREA:
+        Uses CSS Grid to create a two-panel layout.
+        LEFT: Schema input panel
+        RIGHT: Query input + results panel
+    -->
+    <main class="main-grid">
+        
+        <!-- ================================================================= -->
+        <!-- LEFT PANEL: SCHEMA INPUT                                          -->
+        <!-- ================================================================= -->
+        <!-- 
+            This panel lets the user provide their database schema.
+            They can either:
+              1. Paste DDL (CREATE TABLE statements) manually
+              2. Load a pre-built sample schema (E-Commerce, Hospital, University)
+            
+            After providing a schema, they click "Analyze Schema" to see
+            the parsed structure (tables, columns, relationships).
+        -->
+        <section class="panel schema-panel">
+            <!-- Panel header with title and "Load Sample" button -->
+            <div class="panel-header">
+                <h2>Database Schema</h2>
+                
+                <!-- Sample schema dropdown menu -->
+                <div class="sample-dropdown">
+                    <!-- Button to toggle the dropdown menu -->
+                    <button class="btn btn-sm" onclick="toggleSamples()">Load Sample</button>
+                    
+                    <!-- Dropdown menu (hidden by default, shown via JS) -->
+                    <div class="sample-menu" id="sampleMenu">
+                        <!-- 
+                            Each button calls loadSample() with a key.
+                            The key maps to a pre-written DDL schema in script.js.
+                        -->
+                        <button onclick="loadSample('ecommerce')">E-Commerce</button>
+                        <button onclick="loadSample('hospital')">Hospital</button>
+                        <button onclick="loadSample('university')">University</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 
+                TEXTAREA: Where the user pastes their DDL schema.
+                - id="schemaInput": JavaScript uses this ID to read/write the content
+                - placeholder: Hint text shown when the textarea is empty
+            -->
+            <textarea id="schemaInput" placeholder="Paste your DDL schema here, or load a sample..."></textarea>
+
+            <!-- 
+                ANALYZE BUTTON: Triggers schema analysis.
+                - onclick="analyzeSchema()": Calls the JavaScript function when clicked
+                - id="analyzeBtn": Used by JS to show loading state (disable + change text)
+            -->
+            <button class="btn btn-primary" id="analyzeBtn" onclick="analyzeSchema()">
+                Analyze Schema
+            </button>
+
+            <!-- 
+                SCHEMA ANALYSIS RESULT:
+                Hidden by default (class="hidden").
+                After clicking "Analyze Schema", JavaScript populates this div
+                with the parsed schema (tables, columns, relationships).
+            -->
+            <div id="schemaResult" class="schema-result hidden"></div>
+        </section>
+
+        <!-- ================================================================= -->
+        <!-- RIGHT PANEL: QUERY INPUT + RESULTS                                -->
+        <!-- ================================================================= -->
+        <!-- 
+            This panel has two parts:
+              1. Query input (always visible): Text field + Generate button
+              2. Results section (hidden until a query is generated):
+                 - Agent pipeline log
+                 - Generated SQL
+                 - Validation report
+                 - Query explanation
+        -->
+        <section class="panel query-panel">
+            
+            <!-- QUERY INPUT SECTION -->
+            <div class="query-section">
+                <h2>Ask a Question</h2>
+                
+                <!-- 
+                    Input row: Text field + button side by side.
+                    - onkeydown="if(event.key==='Enter') generateQuery()":
+                      Allows pressing Enter to submit (better UX than clicking button)
+                -->
+                <div class="query-input-row">
+                    <input type="text" id="questionInput" 
+                           placeholder="e.g., Show me the top 5 customers by total order value"
+                           onkeydown="if(event.key==='Enter') generateQuery()">
+                    <button class="btn btn-primary" id="generateBtn" onclick="generateQuery()">
+                        Generate SQL
+                    </button>
+                </div>
+            </div>
+
+            <!-- 
+                RESULTS SECTION:
+                Hidden by default. JavaScript shows this after receiving results
+                from the /api/generate-query endpoint.
+                
+                Contains 4 result blocks:
+                  1. Agent Pipeline Log: Shows which agents ran and their status
+                  2. Generated SQL: The actual SQL query
+                  3. Validation Report: Is the SQL valid? Safe? Any issues?
+                  4. Query Explanation: Clause-by-clause breakdown
+            -->
+            <div id="resultsSection" class="results-section hidden">
+                
+                <!-- RESULT BLOCK 1: Agent Pipeline Log -->
+                <!-- 
+                    Shows the execution trace of the multi-agent pipeline.
+                    Each entry has:
+                      - Agent name (e.g., "Schema Analyzer")
+                      - Status indicator (green dot = success, yellow = retry, red = error)
+                      - Detail message (e.g., "SQL generated", "Validation attempt 1/2")
+                    
+                    This is valuable for interviews — it demonstrates transparency
+                    and helps debug issues when agents fail.
+                -->
+                <div class="result-block">
+                    <h3>Agent Pipeline</h3>
+                    <div id="agentLog" class="agent-log"></div>
+                    <!-- JavaScript populates this div with log entries -->
+                </div>
+
+                <!-- RESULT BLOCK 2: Generated SQL -->
+                <!-- 
+                    Displays the SQL query in a code block with syntax highlighting.
+                    Includes a "Copy" button to copy the SQL to clipboard.
+                -->
+                <div class="result-block">
+                    <h3>Generated SQL</h3>
+                    <div class="sql-output">
+                        <!-- <pre><code> preserves whitespace and uses monospace font -->
+                        <pre><code id="sqlOutput"></code></pre>
+                        <button class="btn btn-sm copy-btn" onclick="copySQL()">Copy</button>
+                    </div>
+                </div>
+
+                <!-- RESULT BLOCK 3: Validation Report -->
+                <!-- 
+                    Shows the Validator agent's assessment:
+                      - Valid/Invalid badge (green/red)
+                      - Safety check badge (PASS/FAIL)
+                      - List of issues (if any)
+                      - Optimization suggestions (if any)
+                -->
+                <div class="result-block">
+                    <h3>Validation Report</h3>
+                    <div id="validationReport" class="validation-report"></div>
+                </div>
+
+                <!-- RESULT BLOCK 4: Query Explanation -->
+                <!-- 
+                    Shows the Explainer agent's breakdown:
+                      - One-line summary
+                      - Clause-by-clause explanation (SELECT, FROM, WHERE, etc.)
+                      - Complexity rating (Simple/Moderate/Complex)
+                      - SQL tips for learning
+                -->
+                <div class="result-block">
+                    <h3>Query Explanation</h3>
+                    <div id="explanationBlock" class="explanation-block"></div>
+                </div>
+            </div>
+
+            <!-- 
+                LOADING STATE:
+                Shown while waiting for the API response.
+                Displays a spinning animation and status text.
+                Hidden once results arrive.
+            -->
+            <div id="loadingState" class="loading-state hidden">
+                <div class="spinner"></div>
+                <p id="loadingText">Agents are working...</p>
+            </div>
+        </section>
+    </main>
+
+    <!-- 
+        JAVASCRIPT FILE: Links the external JS file.
+        This handles ALL interactive behavior:
+          - Button click handlers
+          - API calls (fetch)
+          - Rendering results into the DOM
+          - Sample schema loading
+        
+        Placed at the end of <body> so the HTML loads first (better performance).
+        If JS were in <head>, it would block HTML rendering.
+    -->
+    <script src="/static/script.js"></script>
+</body>
+
+</html>

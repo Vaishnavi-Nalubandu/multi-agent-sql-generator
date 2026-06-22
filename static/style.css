@@ -1,0 +1,728 @@
+/*
+=============================================================================
+Multi-Agent SQL Query Generator — style.css (VISUAL STYLING)
+=============================================================================
+
+WHAT THIS FILE DOES:
+    Controls ALL visual aspects of the web interface:
+      - Colors, fonts, spacing
+      - Layout (two-panel grid)
+      - Animations (loading spinner, status dots)
+      - Responsive design (mobile-friendly)
+
+DESIGN PHILOSOPHY:
+    - Dark theme: Professional, reduces eye strain, looks modern
+    - CSS Variables (--var): Define colors once, reuse everywhere
+      If you want to change the color scheme, just update the variables.
+    - Flexbox & Grid: Modern CSS layout systems (no floats, no tables)
+    - Mobile-first: Layout adapts to screen size
+
+KEY CSS CONCEPTS USED:
+    1. CSS Variables (--name): Reusable values defined in :root
+    2. CSS Grid: Two-panel layout (schema | query+results)
+    3. Flexbox: Aligning items within panels
+    4. Transitions: Smooth hover effects on buttons
+    5. Animations: Spinning loader, pulsing status dots
+    6. Media Queries: Responsive layout for mobile screens
+
+=============================================================================
+*/
+
+
+/* =============================================================================
+   CSS VARIABLES (DESIGN TOKENS)
+   =============================================================================
+   WHY USE VARIABLES?
+     - Change the entire color scheme by editing ONE place
+     - Consistent colors across all elements
+     - Easy to create a "light theme" by overriding these variables
+   
+   NAMING CONVENTION:
+     --bg: Background color (darkest)
+     --surface: Card/panel background (slightly lighter)
+     --surface2: Nested elements (even lighter)
+     --border: Border colors
+     --text: Primary text color
+     --text-dim: Secondary/muted text
+     --accent: Brand color (blue) — buttons, highlights
+     --green/--red/--yellow: Status colors (success, error, warning)
+   ============================================================================= */
+:root {
+    --bg: #0f1117;              /* Page background (very dark blue-black) */
+    --surface: #1a1d27;         /* Panel/card background (dark gray-blue) */
+    --surface2: #232733;        /* Nested element background (medium gray) */
+    --border: #2e3345;          /* Border color (subtle dark line) */
+    --text: #e1e4ed;            /* Primary text (light gray, easy to read) */
+    --text-dim: #8b90a0;        /* Secondary text (muted gray) */
+    --accent: #6c8cff;          /* Brand/accent color (soft blue) */
+    --accent-glow: rgba(108, 140, 255, 0.15);  /* Transparent blue for hover effects */
+    --green: #34d399;           /* Success/valid status */
+    --red: #f87171;             /* Error/invalid status */
+    --yellow: #fbbf24;          /* Warning/retry status */
+    --radius: 10px;             /* Border radius for rounded corners */
+    --font: 'Segoe UI', system-ui, -apple-system, sans-serif;  /* UI font stack */
+    --mono: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;  /* Code font stack */
+}
+
+
+/* =============================================================================
+   RESET & BASE STYLES
+   =============================================================================
+   WHY RESET?
+     Different browsers have different default styles for HTML elements.
+     This reset ensures consistent appearance across Chrome, Firefox, Safari, etc.
+   
+   box-sizing: border-box:
+     Makes width/height include padding and border.
+     Without this, a 300px wide element with 20px padding becomes 340px wide.
+     With border-box, it stays 300px (padding is inside the 300px).
+   ============================================================================= */
+*, *::before, *::after {
+    box-sizing: border-box;  /* Include padding/border in width/height */
+    margin: 0;               /* Remove default margins */
+    padding: 0;              /* Remove default padding */
+}
+
+
+/* =============================================================================
+   BODY (PAGE BACKGROUND)
+   ============================================================================= */
+body {
+    font-family: var(--font);  /* Use the UI font stack defined in :root */
+    background: var(--bg);     /* Dark background */
+    color: var(--text);        /* Light text for readability */
+    min-height: 100vh;         /* Page is at least 100% of viewport height */
+    line-height: 1.6;          /* Spacing between lines of text (readability) */
+}
+
+
+/* =============================================================================
+   HEADER
+   =============================================================================
+   The top bar with the project title.
+   Uses a darker background than the main content to create visual separation.
+   ============================================================================= */
+.header {
+    background: var(--surface);       /* Slightly lighter than page bg */
+    border-bottom: 1px solid var(--border);  /* Subtle bottom border */
+    padding: 1.25rem 2rem;            /* Space inside the header */
+}
+
+/* Center the header content and limit max width */
+.header-content {
+    max-width: 1400px;  /* Prevent header from stretching too wide on large screens */
+    margin: 0 auto;     /* Center horizontally */
+}
+
+/* Project title styling */
+.header h1 {
+    font-size: 1.5rem;
+    font-weight: 700;           /* Bold */
+    letter-spacing: -0.02em;    /* Slightly tighter letter spacing (modern look) */
+    color: var(--accent);       /* Blue accent color */
+}
+
+/* Subtitle below the title */
+.subtitle {
+    font-size: 0.85rem;
+    color: var(--text-dim);     /* Muted color (less prominent than title) */
+    margin-top: 0.15rem;
+}
+
+
+/* =============================================================================
+   MAIN GRID LAYOUT
+   =============================================================================
+   This is the core layout of the page.
+   Uses CSS Grid to create TWO COLUMNS:
+     Left column (380px): Schema input panel
+     Right column (1fr): Query + results panel (takes remaining space)
+   
+   1fr means "one fraction of available space" — so the right panel
+   expands to fill whatever space is left after the 380px left panel.
+   
+   RESPONSIVE: On screens < 900px wide, the grid collapses to 1 column
+   (panels stack vertically). See @media query at the bottom.
+   ============================================================================= */
+.main-grid {
+    display: grid;                          /* Enable CSS Grid */
+    grid-template-columns: 380px 1fr;       /* Two columns: 380px + remaining */
+    gap: 1.25rem;                           /* Space between columns */
+    max-width: 1400px;                      /* Max total width */
+    margin: 1.25rem auto;                   /* Center on page + top/bottom margin */
+    padding: 0 1.25rem;                     /* Left/right padding */
+    min-height: calc(100vh - 100px);        /* Fill remaining viewport height */
+}
+
+
+/* =============================================================================
+   PANELS (LEFT & RIGHT SECTIONS)
+   =============================================================================
+   Both the schema panel and query panel share these base styles.
+   They're like "cards" — contained sections with a background and border.
+   ============================================================================= */
+.panel {
+    background: var(--surface);       /* Dark card background */
+    border: 1px solid var(--border);  /* Subtle border */
+    border-radius: var(--radius);     /* Rounded corners */
+    padding: 1.25rem;                 /* Space inside the panel */
+    display: flex;                    /* Use Flexbox for internal layout */
+    flex-direction: column;           /* Stack children vertically */
+}
+
+/* Panel header: title + optional buttons (like "Load Sample") */
+.panel-header {
+    display: flex;
+    justify-content: space-between;  /* Title on left, button on right */
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+/* Panel titles and section titles */
+.panel-header h2, .query-section h2 {
+    font-size: 1rem;
+    font-weight: 600;         /* Semi-bold */
+    color: var(--text);
+}
+
+
+/* =============================================================================
+   BUTTONS
+   =============================================================================
+   Three button styles:
+     1. .btn: Default button (dark background, subtle border)
+     2. .btn-primary: Accent button (blue background, white text)
+     3. .btn-sm: Small button (used for "Copy", "Load Sample")
+   
+   Hover effect: Border turns blue, background gets a blue tint.
+   This gives visual feedback that the button is interactive.
+   ============================================================================= */
+.btn {
+    padding: 0.55rem 1.1rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface2);     /* Dark gray background */
+    color: var(--text);              /* Light text */
+    font-size: 0.85rem;
+    cursor: pointer;                 /* Show pointer cursor on hover */
+    transition: all 0.15s;           /* Smooth transition for hover effects */
+    font-family: var(--font);
+}
+
+/* Hover state: Blue border + blue tint background */
+.btn:hover {
+    border-color: var(--accent);
+    background: var(--accent-glow);
+}
+
+/* Disabled state: Faded out, no pointer cursor */
+.btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* Primary button: Blue background, white text (for main actions) */
+.btn-primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+    font-weight: 600;
+}
+
+/* Primary button hover: Slightly darker */
+.btn-primary:hover {
+    opacity: 0.9;
+}
+
+/* Small button variant */
+.btn-sm {
+    padding: 0.35rem 0.75rem;
+    font-size: 0.78rem;
+}
+
+
+/* =============================================================================
+   SAMPLE DROPDOWN MENU
+   =============================================================================
+   A dropdown that appears when clicking "Load Sample".
+   Positioned absolutely relative to its parent (.sample-dropdown).
+   ============================================================================= */
+.sample-dropdown {
+    position: relative;  /* Anchor for the absolutely-positioned menu */
+}
+
+/* The dropdown menu (hidden by default, shown via JS adding .show class) */
+.sample-menu {
+    display: none;                    /* Hidden by default */
+    position: absolute;               /* Positioned relative to .sample-dropdown */
+    top: 100%;                        /* Below the button */
+    right: 0;                         /* Aligned to the right edge */
+    margin-top: 0.35rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;                 /* Clip content to rounded corners */
+    z-index: 10;                      /* Appear above other elements */
+    min-width: 150px;
+}
+
+/* When JS adds .show class, display the menu */
+.sample-menu.show {
+    display: block;
+}
+
+/* Individual items in the dropdown */
+.sample-menu button {
+    display: block;
+    width: 100%;
+    padding: 0.5rem 0.85rem;
+    border: none;
+    background: none;
+    color: var(--text);
+    text-align: left;
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-family: var(--font);
+}
+
+/* Hover effect on dropdown items */
+.sample-menu button:hover {
+    background: var(--accent-glow);
+}
+
+
+/* =============================================================================
+   TEXTAREA (SCHEMA INPUT)
+   =============================================================================
+   The large text input where users paste their DDL schema.
+   Uses monospace font because DDL is code.
+   ============================================================================= */
+textarea {
+    flex: 1;                          /* Take up available vertical space */
+    min-height: 200px;                /* Minimum height */
+    background: var(--bg);            /* Dark background (same as page) */
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.85rem;
+    font-family: var(--mono);         /* Monospace font for code */
+    font-size: 0.82rem;
+    line-height: 1.5;
+    resize: vertical;                 /* Allow vertical resizing only */
+    margin-bottom: 0.85rem;
+}
+
+/* Focus state: Blue border when clicked/typing */
+textarea:focus {
+    outline: none;                    /* Remove default browser outline */
+    border-color: var(--accent);      /* Blue border instead */
+}
+
+/* Placeholder text color */
+textarea::placeholder {
+    color: var(--text-dim);
+}
+
+
+/* =============================================================================
+   SCHEMA ANALYSIS RESULT
+   =============================================================================
+   Displays the parsed schema after clicking "Analyze Schema".
+   Shows tables, columns, types, and relationships in a structured format.
+   ============================================================================= */
+.schema-result {
+    margin-top: 1rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.85rem;
+    font-size: 0.82rem;
+    max-height: 300px;                /* Limit height */
+    overflow-y: auto;                 /* Scroll if content exceeds max-height */
+}
+
+.schema-result h4 {
+    color: var(--accent);
+    margin-bottom: 0.5rem;
+    font-size: 0.85rem;
+}
+
+/* Individual table card in the schema analysis */
+.table-card {
+    background: var(--surface2);
+    border-radius: 6px;
+    padding: 0.6rem 0.75rem;
+    margin-bottom: 0.5rem;
+}
+
+/* Table name header */
+.table-card .table-name {
+    font-weight: 600;
+    color: var(--accent);
+    font-size: 0.85rem;
+    margin-bottom: 0.3rem;
+}
+
+/* Column list within a table card */
+.table-card .col-list {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    line-height: 1.6;
+}
+
+/* Color coding for constraints */
+.table-card .col-list .pk { color: var(--yellow); }  /* Primary Key = yellow */
+.table-card .col-list .fk { color: var(--green); }   /* Foreign Key = green */
+
+/* Relationships section at the bottom of schema analysis */
+.rel-list {
+    font-size: 0.78rem;
+    color: var(--text-dim);
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--border);  /* Separator line */
+}
+
+
+/* =============================================================================
+   QUERY SECTION (RIGHT PANEL)
+   ============================================================================= */
+.query-section {
+    margin-bottom: 1.25rem;
+}
+
+/* Input row: text field + button side by side */
+.query-input-row {
+    display: flex;
+    gap: 0.65rem;           /* Space between input and button */
+    margin-top: 0.75rem;
+}
+
+/* Question text input */
+.query-input-row input {
+    flex: 1;                /* Take up all available space */
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.6rem 0.85rem;
+    font-size: 0.88rem;
+    font-family: var(--font);
+}
+
+/* Focus state for question input */
+.query-input-row input:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+
+/* =============================================================================
+   RESULTS SECTION
+   =============================================================================
+   Contains 4 result blocks:
+     1. Agent Pipeline Log
+     2. Generated SQL
+     3. Validation Report
+     4. Query Explanation
+   
+   Each block is a "card" with a title and content.
+   ============================================================================= */
+.results-section {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;              /* Space between result blocks */
+}
+
+/* Individual result block (card) */
+.result-block {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1rem;
+}
+
+/* Result block titles (e.g., "Agent Pipeline", "Generated SQL") */
+.result-block h3 {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--text-dim);
+    margin-bottom: 0.65rem;
+    text-transform: uppercase;     /* ALL CAPS */
+    letter-spacing: 0.04em;        /* Slightly wider letter spacing */
+}
+
+
+/* =============================================================================
+   AGENT PIPELINE LOG
+   =============================================================================
+   Shows the execution trace of the multi-agent pipeline.
+   Each entry has a colored dot indicating status:
+     Green: Complete/Pass
+     Yellow: Retry
+     Red: Warning/Error
+     Blue (pulsing): Running
+   ============================================================================= */
+.agent-log {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+/* Individual log entry */
+.log-entry {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.4rem 0.6rem;
+    background: var(--surface);
+    border-radius: 5px;
+    font-size: 0.8rem;
+}
+
+/* Status indicator dot */
+.log-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;      /* Make it circular */
+    flex-shrink: 0;          /* Prevent shrinking */
+}
+
+/* Color variants for the status dot */
+.log-dot.complete, .log-dot.pass { background: var(--green); }
+.log-dot.retry { background: var(--yellow); }
+.log-dot.warning { background: var(--red); }
+.log-dot.running {
+    background: var(--accent);
+    animation: pulse 1s infinite;  /* Pulsing animation while running */
+}
+
+/* Agent name in log entry */
+.log-agent {
+    font-weight: 600;
+    color: var(--text);
+    min-width: 120px;        /* Fixed width for alignment */
+}
+
+/* Detail message in log entry */
+.log-detail {
+    color: var(--text-dim);
+}
+
+/* Pulsing animation for "running" status */
+@keyframes pulse {
+    0%, 100% { opacity: 1; }    /* Fully visible */
+    50% { opacity: 0.3; }       /* Faded out */
+}
+
+
+/* =============================================================================
+   SQL OUTPUT
+   =============================================================================
+   Displays the generated SQL query in a code block.
+   Green text on dark background (classic terminal look).
+   Includes a "Copy" button positioned in the top-right corner.
+   ============================================================================= */
+.sql-output {
+    position: relative;  /* Anchor for the absolutely-positioned Copy button */
+}
+
+/* Code block containing the SQL */
+.sql-output pre {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1rem;
+    overflow-x: auto;         /* Horizontal scroll for long lines */
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    line-height: 1.6;
+    color: var(--green);      /* Green text (like a terminal) */
+}
+
+/* Copy button positioned in top-right corner of the code block */
+.copy-btn {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+}
+
+
+/* =============================================================================
+   VALIDATION REPORT
+   =============================================================================
+   Shows the Validator agent's assessment with colored badges.
+   ============================================================================= */
+.validation-report {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+/* Each row in the validation report */
+.val-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+}
+
+/* Status badges (Valid/Invalid, Pass/Fail) */
+.val-badge {
+    padding: 0.2rem 0.6rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+/* Pass badge: Green background tint */
+.val-badge.pass {
+    background: rgba(52, 211, 153, 0.15);
+    color: var(--green);
+}
+
+/* Fail badge: Red background tint */
+.val-badge.fail {
+    background: rgba(248, 113, 113, 0.15);
+    color: var(--red);
+}
+
+/* Issues list (red text) */
+.issues-list, .suggestions-list {
+    font-size: 0.82rem;
+    color: var(--text-dim);
+    padding-left: 1rem;
+}
+
+.issues-list li {
+    color: var(--red);
+}
+
+/* Suggestions list (yellow text) */
+.suggestions-list li {
+    color: var(--yellow);
+}
+
+
+/* =============================================================================
+   EXPLANATION BLOCK
+   =============================================================================
+   Shows the Explainer agent's clause-by-clause breakdown.
+   ============================================================================= */
+.explanation-block {
+    font-size: 0.85rem;
+}
+
+/* One-line summary of what the query does */
+.explanation-summary {
+    color: var(--text);
+    margin-bottom: 0.75rem;
+    font-weight: 500;
+}
+
+/* List of clause breakdowns */
+.breakdown-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    margin-bottom: 0.75rem;
+}
+
+/* Individual clause breakdown item */
+.breakdown-item {
+    background: var(--surface);
+    border-radius: 5px;
+    padding: 0.5rem 0.7rem;
+}
+
+/* The SQL clause (e.g., "SELECT ...") */
+.breakdown-clause {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--accent);       /* Blue for code */
+    margin-bottom: 0.2rem;
+}
+
+/* The explanation of what that clause does */
+.breakdown-explanation {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+}
+
+/* Complexity badge (Simple/Moderate/Complex) */
+.complexity-badge {
+    display: inline-block;
+    padding: 0.2rem 0.6rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background: var(--accent-glow);
+    color: var(--accent);
+    margin-bottom: 0.5rem;
+}
+
+/* Tips list at the bottom */
+.tips-list {
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    padding-left: 1rem;
+    margin-top: 0.5rem;
+}
+
+
+/* =============================================================================
+   LOADING STATE
+   =============================================================================
+   Shown while waiting for API responses.
+   Displays a spinning animation centered on the page.
+   ============================================================================= */
+.loading-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    padding: 3rem;
+    color: var(--text-dim);
+}
+
+/* Spinning circle animation */
+.spinner {
+    width: 36px;
+    height: 36px;
+    border: 3px solid var(--border);      /* Gray ring */
+    border-top-color: var(--accent);      /* Blue segment on top */
+    border-radius: 50%;                   /* Circular shape */
+    animation: spin 0.8s linear infinite; /* Continuous rotation */
+}
+
+/* Spin animation: Rotate 360 degrees */
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+
+/* =============================================================================
+   UTILITY CLASSES
+   ============================================================================= */
+/* Hidden class: Completely removes element from layout */
+.hidden {
+    display: none !important;  /* !important overrides any other display value */
+}
+
+
+/* =============================================================================
+   RESPONSIVE DESIGN
+   =============================================================================
+   Media query: When screen width is less than 900px (tablets, phones),
+   collapse the two-column grid into a single column.
+   
+   This ensures the page is usable on mobile devices.
+   ============================================================================= */
+@media (max-width: 900px) {
+    .main-grid {
+        grid-template-columns: 1fr;  /* Single column (full width) */
+    }
+}
